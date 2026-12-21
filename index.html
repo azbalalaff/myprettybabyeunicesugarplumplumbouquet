@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>For You My Pretty Bebe 💜</title>
+<style>
+  html, body {
+    margin: 0; height: 100%; background: #000; overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    touch-action: none;
+  }
+  canvas { display: block; }
+  #caption {
+    position: fixed; left: 0; right: 0; bottom: 18px; text-align: center;
+    color: #e8ccff; font-size: 16px; font-weight: 600; letter-spacing: 0.5px;
+    pointer-events: none; text-shadow: 0 0 12px #a64dff, 0 0 24px #6a1b9a; z-index: 10;
+  }
+  #hint {
+    position: fixed; left: 0; right: 0; top: 14px; text-align: center;
+    color: #9b7cc0; font-size: 12px; pointer-events: none; z-index: 10;
+  }
+  #controls {
+    position: fixed; top: 36px; right: 12px; display: flex; gap: 6px;
+    flex-direction: column; z-index: 20;
+  }
+  .btn {
+    background: rgba(166, 77, 255, 0.25);
+    border: 1px solid rgba(166, 77, 255, 0.7);
+    color: #e8ccff; padding: 6px 11px; border-radius: 18px;
+    font-size: 11px; cursor: pointer;
+    backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  }
+  .btn:active { background: rgba(166, 77, 255, 0.5); }
+</style>
+</head>
+<body>
+<div id="hint">drag to rotate · pinch or scroll to zoom</div>
+<div id="controls">
+  <button class="btn" id="btnSide">Side View</button>
+  <button class="btn" id="btnTop">Top View</button>
+  <button class="btn" id="btnReplay">↻ Replay</button>
+</div>
+<div id="caption">for you my pretty bebe 💜</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ============================================================================
+// 1. PALETTE
+// ============================================================================
+const PALETTE = {
+  rose_deep:   [0.22, 0.02, 0.54],
+  rose_mid:    [0.44, 0.10, 0.86],
+  rose_light:  [0.66, 0.32, 0.99],
+  rose_edge:   [0.84, 0.62, 1.00],
+  core_dark:   [0.10, 0.01, 0.28],
+  leaf_dark:   [0.08, 0.28, 0.15],
+  leaf_mid:    [0.16, 0.44, 0.24],
+  wrap_light:  [0.92, 0.86, 0.96],
+  wrap_shadow: [0.70, 0.60, 0.80],
+  wrap_gold:   [0.96, 0.80, 0.34],
+  ribbon:      [0.52, 0.20, 0.88],
+  ribbon_dark: [0.32, 0.10, 0.64],
+  pearl:       [0.98, 0.92, 1.00],
+  filigree:    [0.85, 0.65, 1.00],
+  sparkle:     [1.00, 0.95, 1.00],
+};
+
+let _seed = 42;
+function rand() {
+  _seed = (_seed * 16807) % 2147483647;
+  return (_seed - 1) / 2147483646;
+}
+function randRange(a, b) { return a + rand() * (b - a); }
+function vNorm(v) {
+  const l = Math.hypot(v[0], v[1], v[2]) || 1e-9;
+  return [v[0]/l, v[1]/l, v[2]/l];
+}
+function vCross(a, b) {
+  return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+}
+function vScale(a, s) { return [a[0]*s, a[1]*s, a[2]*s]; }
+function vAddScaled(a, b, s) { return [a[0]+b[0]*s, a[1]+b[1]*s, a[2]+b[2]*s]; }
+
+const store = { pos: [], col: [], layer: [] };
+function addPoints(pts, cols, layer) {
+  for (let i = 0; i < pts.length; i++) {
+    store.pos.push(pts[i]);
+    store.col.push(cols[i]);
+    store.layer.push(layer);
+  }
+}
+
+// ============================================================================
+// 2. SMOOTH SPIRAL ROSE
+// ============================================================================
+function buildRose(center, axis, radius, spin) {
+  axis = vNorm(axis);
+  const ref = Math.abs(axis[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+  let u = vNorm(vCross(axis, ref));
+  let v = vCross(axis, u);
+
+  const turns = 3.0;
+  const nSamples = 170;
+  for (let i = 0; i < nSamples; i++) {
+    const t = i / (nSamples - 1);
+    const rFrac = 0.06 + 0.94 * Math.pow(t, 0.72);
+    const ang = spin + t * turns * Math.PI * 2;
+    const rad = radius * rFrac;
+    const h = radius * (0.22 * (1 - t) + 0.035 * Math.sin(t * Math.PI * 6));
+
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    const outDir = vAddScaled(vScale(u, ca), v, sa);
+
+    for (let w = -1; w <= 1; w++) {
+      let p = center.slice();
+      p = vAddScaled(p, outDir, rad + w * radius * 0.045);
+      p = vAddScaled(p, axis, h + w * radius * 0.022);
+
+      let base;
+      if (t < 0.18) base = PALETTE.core_dark;
+      else if (t < 0.50) base = PALETTE.rose_deep;
+      else if (t < 0.80) base = PALETTE.rose_mid;
+      else if (t < 0.94) base = PALETTE.rose_light;
+      else base = PALETTE.rose_edge;
+
+      const shade = (0.82 + 0.32 * t) * randRange(0.95, 1.05);
+      addPoints(
+        [p],
+        [[Math.min(1, base[0]*shade), Math.min(1, base[1]*shade), Math.min(1, base[2]*shade)]],
+        3.0 + t
+      );
+    }
+  }
+
+  for (let k = 0; k < 5; k++) {
+    const a0 = spin + (k / 5) * Math.PI * 2 + 0.25;
+    const ca = Math.cos(a0), sa = Math.sin(a0);
+    const outDir = [u[0]*ca + v[0]*sa, u[1]*ca + v[1]*sa, u[2]*ca + v[2]*sa];
+    const sideDir = [-u[0]*sa + v[0]*ca, -u[1]*sa + v[1]*ca, -u[2]*sa + v[2]*ca];
+
+    for (let it = 0; it < 6; it++) {
+      const T = it / 5;
+      const rad = radius * (0.68 + 0.32 * T);
+      const lift = radius * (0.05 + 0.10 * T);
+      for (let is = -1; is <= 1; is++) {
+        let p = center.slice();
+        p = vAddScaled(p, outDir, rad);
+        p = vAddScaled(p, sideDir, is * radius * 0.22);
+        p = vAddScaled(p, axis, lift);
+        const base = (T > 0.55) ? PALETTE.rose_light : PALETTE.rose_mid;
+        const shade = randRange(0.93, 1.06);
+        addPoints(
+          [p],
+          [[Math.min(1, base[0]*shade), Math.min(1, base[1]*shade), Math.min(1, base[2]*shade)]],
+          3.5
+        );
+      }
+    }
+  }
+}
+
+// ============================================================================
+// 3. LEAVES
+// ============================================================================
+function buildLeaf(base, tip, width, mat) {
+  const d = [tip[0]-base[0], tip[1]-base[1], tip[2]-base[2]];
+  const L = Math.hypot(d[0], d[1], d[2]);
+  if (L < 1e-6) return;
+  const fwd = vNorm(d);
+  let side = vCross(fwd, [0, 0, 1]);
+  if (Math.hypot(side[0], side[1], side[2]) < 1e-4) side = vCross(fwd, [1, 0, 0]);
+  side = vNorm(side);
+  const normal = vCross(side, fwd);
+
+  for (let it = 0; it < 8; it++) {
+    const T = it / 7;
+    const prof = Math.pow(Math.sin(Math.PI * T), 0.85);
+    const arch = 0.10 * L * Math.sin(Math.PI * T);
+    for (let is = 0; is < 5; is++) {
+      const S = (is / 4) * 2 - 1;
+      let p = base.slice();
+      p = vAddScaled(p, fwd, T * L);
+      p = vAddScaled(p, side, S * width * prof);
+      p = vAddScaled(p, normal, arch);
+      addPoints([p], [PALETTE[mat]], 2.0);
+    }
+  }
+}
+
+// ============================================================================
+// 4. WRAPPER + DESIGNS + RIBBON
+// ============================================================================
+function buildWrapper() {
+  const topZ = -0.50, botZ = -2.35;
+  const topR = 1.90, botR = 0.50;
+  const rows = 36, cols = 108;
+
+  for (let ir = 0; ir < rows; ir++) {
+    const f = ir / (rows - 1);
+    const Z = topZ + (botZ - topZ) * f;
+    const Rbase = botR + (topR - botR) * Math.pow(1 - f, 0.72);
+
+    for (let ic = 0; ic < cols; ic++) {
+      const TH = (ic / cols) * Math.PI * 2;
+      const pleat = 0.055 * Math.cos(14 * TH + 2 * f) * (0.4 + 0.6 * (1 - f));
+      const scallop = 0.035 * Math.sin(22 * TH) * (1 - f);
+      const R = Rbase + pleat + scallop;
+      const X = R * Math.cos(TH);
+      const Y = R * Math.sin(TH);
+
+      const wave = Math.sin(TH * 12 + f * 22);
+      const diamond = Math.abs(Math.sin(TH * 6 - f * 14));
+      const isFiligree = (Math.abs(wave) > 0.92) || (diamond < 0.08 && ir > 5 && ir < 28);
+
+      let col;
+      if (isFiligree) {
+        const base = PALETTE.filigree;
+        const sh = randRange(0.92, 1.06);
+        col = [base[0]*sh, base[1]*sh, base[2]*sh];
+      } else {
+        const lace = ((Math.floor(ir * 0.9) + Math.floor(ic * 0.7)) % 2);
+        const shade = (0.86 + 0.14 * lace) * (0.82 + 0.18 * (1 - f * 0.4)) * randRange(0.96, 1.04);
+        col = [
+          Math.min(1, PALETTE.wrap_light[0]*shade),
+          Math.min(1, PALETTE.wrap_light[1]*shade),
+          Math.min(1, PALETTE.wrap_light[2]*shade)
+        ];
+      }
+      addPoints([[X, Y, Z]], [col], isFiligree ? 5.6 : 5.0 + f);
+    }
+  }
+
+  for (let i = 0; i < 132; i++) {
+    const th = (i / 132) * Math.PI * 2;
+    const R = topR + 0.035 * Math.sin(22 * th);
+    addPoints([[R * Math.cos(th), R * Math.sin(th), topZ + 0.02]], [PALETTE.wrap_gold], 6.2);
+    if (i % 4 === 0) {
+      addPoints([[R * Math.cos(th), R * Math.sin(th), topZ - 0.08]], [PALETTE.pearl], 6.4);
+    }
+  }
+
+  const skirtZ = -1.52;
+  for (let ir = 0; ir < 9; ir++) {
+    const f = ir / 8;
+    const R = 0.82 + 0.92 * f;
+    const Z = skirtZ - 0.82 * f;
+    for (let ic = 0; ic < 60; ic++) {
+      const th = (ic / 60) * Math.PI * 2;
+      if (Math.abs(Math.sin(th)) > 0.86 && ir < 4) continue;
+      const rr = R + 0.10 * Math.sin(9 * th + ir * 0.8);
+      const sparkle = (ic % 10 === 0 && ir % 3 === 0);
+      const col = sparkle
+        ? PALETTE.sparkle
+        : [
+            PALETTE.wrap_light[0]*(0.86+0.10*f),
+            PALETTE.wrap_light[1]*(0.84+0.10*f),
+            PALETTE.wrap_light[2]*(0.88+0.08*f)
+          ];
+      addPoints([[rr * Math.cos(th), rr * Math.sin(th), Z]], [col], sparkle ? 6.0 : 5.8);
+    }
+  }
+
+  const knot = [0.0, -1.30, -1.42];
+  for (let i = 0; i < 18; i++) {
+    const a = i * 0.8;
+    addPoints(
+      [[knot[0] + 0.07 * Math.cos(a), knot[1] - 0.16, knot[2] + 0.07 * Math.sin(a)]],
+      [PALETTE.ribbon_dark],
+      7.5
+    );
+  }
+
+  for (const side of [-1, 1]) {
+    for (let it = 0; it < 24; it++) {
+      const t = it / 23;
+      const ang = t * Math.PI;
+      const lx = knot[0] + side * (0.08 + 0.36 * Math.sin(ang));
+      const lz = knot[2] + 0.13 * Math.cos(ang) * (1 - 0.4 * t);
+      const ly = knot[1] - 0.10 - 0.15 * Math.sin(ang) * 0.6;
+      addPoints([[lx, ly, lz]], [side > 0 ? PALETTE.ribbon : PALETTE.ribbon_dark], 8.0);
+      if (it % 4 === 0) addPoints([[lx, ly, lz + 0.055]], [PALETTE.pearl], 8.1);
+    }
+  }
+
+  for (const side of [-1, 1]) {
+    for (let it = 0; it < 32; it++) {
+      const t = it / 31;
+      const lx = knot[0] + side * (0.08 + 0.38 * t + 0.12 * Math.sin(t * 4.2));
+      const ly = knot[1] - 0.15 - 1.15 * t;
+      const lz = knot[2] + 0.20 * t + 0.07 * Math.cos(t * 5.0);
+      addPoints([[lx, ly, lz]], [(it % 2 === 0) ? PALETTE.ribbon : PALETTE.rose_mid], 8.2);
+      if (it % 6 === 0) addPoints([[lx + 0.03, ly, lz + 0.04]], [PALETTE.wrap_gold], 8.3);
+    }
+  }
+}
+
+// ============================================================================
+// 5. ASSEMBLE BOUQUET
+// ============================================================================
+function buildBouquet() {
+  buildWrapper();
+
+  const GOLDEN = 2.399963229728653;
+  const roseCount = 48;
+  const domeR = 1.58;
+  const domeZ = -0.38;
+
+  for (let i = 0; i < roseCount; i++) {
+    const q = (i + 0.5) / roseCount;
+    const phi = Math.acos(1 - q * 0.94);
+    const theta = i * GOLDEN;
+
+    const rr = domeR * Math.sin(phi) * 0.95;
+    const x = rr * Math.cos(theta);
+    const y = rr * Math.sin(theta) * 0.93;
+    const z = domeZ + domeR * 0.62 * Math.cos(phi);
+
+    const axis = vNorm([x * 0.52, y * 0.52, 1.18]);
+    const rad = 0.33 + 0.03 * Math.sin(i * 1.7);
+    buildRose([x, y, z], axis, rad, i * 1.37);
+
+    if (i % 4 === 0) {
+      addPoints([[x, y, z + rad * 0.65]], [PALETTE.sparkle], 4.5);
+    }
+  }
+
+  const leaves = [
+    [[-0.9, -0.4, -0.3], [-1.65, -0.75, 0.1], 0.22, "leaf_dark"],
+    [[ 0.85,-0.45,-0.35],[ 1.55, -0.85, 0.05], 0.22, "leaf_mid"],
+    [[-0.1,  0.8, -0.4], [-0.35,  1.45, 0.05], 0.20, "leaf_dark"],
+    [[ 0.45, 0.75,-0.4], [ 0.85,  1.35, 0.0 ], 0.20, "leaf_mid"],
+  ];
+  for (const l of leaves) buildLeaf(l[0], l[1], l[2], l[3]);
+}
+
+buildBouquet();
+
+// ============================================================================
+// 6. SCENE SETUP
+// ============================================================================
+const N = store.pos.length;
+const POS = store.pos;
+const COL = store.col;
+const LAYER = store.layer;
+
+let minX=1e9, maxX=-1e9, minY=1e9, maxY=-1e9, minZ=1e9, maxZ=-1e9;
+for (const p of POS) {
+  if (p[0] < minX) minX = p[0]; if (p[0] > maxX) maxX = p[0];
+  if (p[1] < minY) minY = p[1]; if (p[1] > maxY) maxY = p[1];
+  if (p[2] < minZ) minZ = p[2]; if (p[2] > maxZ) maxZ = p[2];
+}
+const cx = 0.5 * (minX + maxX);
+const cy = 0.5 * (minY + maxY);
+const cz = 0.5 * (minZ + maxZ);
+const maxSpan = Math.max(maxX - minX, maxY - minY, maxZ - minZ) * 1.12;
+
+const TARGET = new Float32Array(N * 3);
+const START  = new Float32Array(N * 3);
+const colors = new Float32Array(N * 3);
+const delays = new Float32Array(N);
+
+for (let i = 0; i < N; i++) {
+  const nx = (POS[i][0] - cx) / maxSpan;
+  const ny = (POS[i][1] - cy) / maxSpan;
+  const nz = (POS[i][2] - cz) / maxSpan;
+
+  TARGET[i*3+0] = nx;
+  TARGET[i*3+1] = nz;
+  TARGET[i*3+2] = -ny;
+
+  const r = 1.1 + rand() * 0.8;
+  const th = rand() * Math.PI * 2;
+  const ph = Math.acos(2 * rand() - 1);
+  START[i*3+0] = r * Math.sin(ph) * Math.cos(th);
+  START[i*3+1] = r * Math.cos(ph);
+  START[i*3+2] = r * Math.sin(ph) * Math.sin(th);
+
+  colors[i*3+0] = COL[i][0];
+  colors[i*3+1] = COL[i][1];
+  colors[i*3+2] = COL[i][2];
+
+  delays[i] = rand() * 1.0 + LAYER[i] * 0.045;
+}
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 0.01, 100);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.setClearColor(0x000000, 1);
+document.body.appendChild(renderer.domElement);
+
+function makeCircleTexture() {
+  const size = 64;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(size/2, size/2, 0, size/2, size/2, size/2);
+  g.addColorStop(0.0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.5, 'rgba(255,255,255,0.9)');
+  g.addColorStop(1.0, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(c);
+  tex.needsUpdate = true;
+  return tex;
+}
+const softTex = makeCircleTexture();
+
+const mainGeo = new THREE.BufferGeometry();
+const posArr = new Float32Array(N * 3);
+mainGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+mainGeo.setAttribute('color', new THREE.BufferAttribute(colors.slice(), 3));
+
+const mainMat = new THREE.PointsMaterial({
+  size: 0.021,
+  map: softTex,
+  vertexColors: true,
+  transparent: true,
+  alphaTest: 0.05,
+  depthWrite: true,
+  sizeAttenuation: true,
+});
+const mainPoints = new THREE.Points(mainGeo, mainMat);
+scene.add(mainPoints);
+
+const glowGeo = new THREE.BufferGeometry();
+glowGeo.setAttribute('position', new THREE.BufferAttribute(posArr.slice(), 3));
+glowGeo.setAttribute('color', new THREE.BufferAttribute(colors.slice(), 3));
+const glowMat = new THREE.PointsMaterial({
+  size: 0.048,
+  map: softTex,
+  vertexColors: true,
+  transparent: true,
+  opacity: 0.28,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+  sizeAttenuation: true,
+});
+const glowPoints = new THREE.Points(glowGeo, glowMat);
+scene.add(glowPoints);
+
+// ============================================================================
+// 7. CAMERA CONTROLS
+// ============================================================================
+let yaw = 0.15;
+let pitch = 0.40;
+let dist = 2.25;
+const target = new THREE.Vector3(0, -0.02, 0);
+
+function updateCamera() {
+  pitch = Math.max(-0.55, Math.min(1.35, pitch));
+  dist  = Math.max(1.1, Math.min(3.5, dist));
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  camera.position.set(
+    target.x + dist * cp * Math.sin(yaw),
+    target.y + dist * sp,
+    target.z + dist * cp * Math.cos(yaw)
+  );
+  camera.lookAt(target);
+}
+updateCamera();
+
+let dragging = false, lastX = 0, lastY = 0, pinchStart = 0, distStart = 0;
+const el = renderer.domElement;
+
+el.addEventListener('pointerdown', e => {
+  dragging = true; lastX = e.clientX; lastY = e.clientY;
+  el.setPointerCapture(e.pointerId);
+});
+el.addEventListener('pointerup', e => {
+  dragging = false;
+  try { el.releasePointerCapture(e.pointerId); } catch(_) {}
+});
+el.addEventListener('pointercancel', () => dragging = false);
+el.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  const dx = e.clientX - lastX;
+  const dy = e.clientY - lastY;
+  lastX = e.clientX; lastY = e.clientY;
+  yaw   -= dx * 0.009;
+  pitch += dy * 0.008;
+  updateCamera();
+});
+
+el.addEventListener('touchstart', e => {
+  if (e.touches.length === 2) {
+    const dx = e.touches[0].clientX - e.touches[1].clientX;
+    const dy = e.touches[0].clientY - e.touches[1].clientY;
+    pinchStart = Math.hypot(dx, dy);
+    distStart = dist;
+  }
+}, { passive: true });
+
+el.addEventListener('touchmove', e => {
+  if (e.touches.length === 2) {
+    const dx = e.touches[0].clientX - e.touches[1].clientX;
+    const dy = e.touches[0].clientY - e.touches[1].clientY;
+    const d = Math.hypot(dx, dy);
+    if (pinchStart > 0) {
+      dist = distStart * (pinchStart / d);
+      updateCamera();
+    }
+  }
+}, { passive: true });
+
+el.addEventListener('touchend', () => { pinchStart = 0; });
+
+el.addEventListener('wheel', e => {
+  dist *= (1 + e.deltaY * 0.001);
+  updateCamera();
+}, { passive: true });
+
+document.getElementById('btnSide').addEventListener('click', () => {
+  yaw = 0.15; pitch = 0.38; dist = 2.25; updateCamera();
+});
+document.getElementById('btnTop').addEventListener('click', () => {
+  yaw = 0.05; pitch = 1.25; dist = 2.15; updateCamera();
+});
+
+let t0 = performance.now();
+document.getElementById('btnReplay').addEventListener('click', () => {
+  t0 = performance.now();
+});
+
+// ============================================================================
+// 8. ANIMATION LOOP
+// ============================================================================
+const ASSEMBLE_DUR = 3600;
+const easeOut = x => 1 - Math.pow(1 - x, 3);
+const pArr = mainGeo.attributes.position.array;
+const gArr = glowGeo.attributes.position.array;
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const elapsed = now - t0;
+  const time = now * 0.001;
+  const sway = time * 0.45;
+
+  for (let i = 0; i < N; i++) {
+    const d = delays[i] * 1000;
+    let k = (elapsed - d) / (ASSEMBLE_DUR * 0.55);
+    k = Math.max(0, Math.min(1, k));
+    const e = easeOut(k);
+
+    const tx = TARGET[i*3+0], ty = TARGET[i*3+1], tz = TARGET[i*3+2];
+
+    let x = START[i*3+0] + (tx - START[i*3+0]) * e;
+    let y = START[i*3+1] + (ty - START[i*3+1]) * e;
+    let z = START[i*3+2] + (tz - START[i*3+2]) * e;
+
+    const pulse = (LAYER[i] >= 4.5) ? 0.004 * Math.sin(time * 3.0 + i) * e : 0;
+
+    const br = Math.sin(elapsed * 0.0021 + LAYER[i] * 1.3) * 0.008 * e;
+    x += Math.sin(elapsed * 0.0014 + i * 0.008) * 0.004 * e + Math.sin(sway) * 0.012 * ty * e + pulse;
+    y += br + pulse;
+    z += Math.cos(elapsed * 0.0017 + i * 0.011) * 0.004 * e;
+
+    pArr[i*3+0] = x; pArr[i*3+1] = y; pArr[i*3+2] = z;
+    gArr[i*3+0] = x; gArr[i*3+1] = y; gArr[i*3+2] = z;
+  }
+
+  mainGeo.attributes.position.needsUpdate = true;
+  glowGeo.attributes.position.needsUpdate = true;
+
+  renderer.render(scene, camera);
+}
+
+requestAnimationFrame(animate);
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
