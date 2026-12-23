@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
-<title>For You My Pretty Bebe 💜</title>
+<title>Merry Christmas and Happy New Year, Babe 🎄💖</title>
 <style>
   html, body {
     margin: 0; height: 100%; background: #000; overflow: hidden;
@@ -13,25 +13,25 @@
   canvas { display: block; }
   #caption {
     position: fixed; left: 0; right: 0; bottom: 18px; text-align: center;
-    color: #e8ccff; font-size: 16px; font-weight: 600; letter-spacing: 0.5px;
-    pointer-events: none; text-shadow: 0 0 12px #a64dff, 0 0 24px #6a1b9a; z-index: 10;
+    color: #ffe0ef; font-size: 16px; font-weight: 600; letter-spacing: 0.5px;
+    pointer-events: none; text-shadow: 0 0 12px #ff4d94, 0 0 24px #c2185b; z-index: 10;
   }
   #hint {
     position: fixed; left: 0; right: 0; top: 14px; text-align: center;
-    color: #9b7cc0; font-size: 12px; pointer-events: none; z-index: 10;
+    color: #c98aa8; font-size: 12px; pointer-events: none; z-index: 10;
   }
   #controls {
     position: fixed; top: 36px; right: 12px; display: flex; gap: 6px;
     flex-direction: column; z-index: 20;
   }
   .btn {
-    background: rgba(166, 77, 255, 0.25);
-    border: 1px solid rgba(166, 77, 255, 0.7);
-    color: #e8ccff; padding: 6px 11px; border-radius: 18px;
+    background: rgba(255, 77, 148, 0.25);
+    border: 1px solid rgba(255, 77, 148, 0.7);
+    color: #ffe0ef; padding: 6px 11px; border-radius: 18px;
     font-size: 11px; cursor: pointer;
     backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
   }
-  .btn:active { background: rgba(166, 77, 255, 0.5); }
+  .btn:active { background: rgba(255, 77, 148, 0.5); }
 </style>
 </head>
 <body>
@@ -41,7 +41,7 @@
   <button class="btn" id="btnTop">Top View</button>
   <button class="btn" id="btnReplay">↻ Replay</button>
 </div>
-<div id="caption">for you my pretty bebe 💜</div>
+<div id="caption">Merry Christmas and Happy New Year, Babe 🎄💖</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -49,21 +49,24 @@
 // 1. PALETTE
 // ============================================================================
 const PALETTE = {
-  rose_deep:   [0.22, 0.02, 0.54],
-  rose_mid:    [0.44, 0.10, 0.86],
-  rose_light:  [0.66, 0.32, 0.99],
-  rose_edge:   [0.84, 0.62, 1.00],
-  core_dark:   [0.10, 0.01, 0.28],
-  leaf_dark:   [0.08, 0.28, 0.15],
-  leaf_mid:    [0.16, 0.44, 0.24],
-  wrap_light:  [0.92, 0.86, 0.96],
-  wrap_shadow: [0.70, 0.60, 0.80],
-  wrap_gold:   [0.96, 0.80, 0.34],
-  ribbon:      [0.52, 0.20, 0.88],
-  ribbon_dark: [0.32, 0.10, 0.64],
-  pearl:       [0.98, 0.92, 1.00],
-  filigree:    [0.85, 0.65, 1.00],
-  sparkle:     [1.00, 0.95, 1.00],
+  rose_deep:   [0.55, 0.02, 0.24],
+  rose_mid:    [0.90, 0.18, 0.50],
+  rose_light:  [1.00, 0.50, 0.74],
+  rose_edge:   [1.00, 0.84, 0.92],
+  core_dark:   [0.32, 0.00, 0.14],
+  leaf_dark:   [0.07, 0.26, 0.14],
+  leaf_mid:    [0.14, 0.42, 0.22],
+  euc:         [0.34, 0.52, 0.42],   // eucalyptus sage
+  euc_dark:    [0.24, 0.40, 0.32],
+  wrap_light:  [0.97, 0.92, 0.95],
+  wrap_shadow: [0.74, 0.62, 0.72],
+  wrap_gold:   [0.98, 0.82, 0.36],
+  ribbon:      [0.90, 0.28, 0.55],
+  ribbon_dark: [0.62, 0.10, 0.34],
+  pearl:       [1.00, 0.95, 0.99],
+  baby:        [0.98, 0.96, 1.00],
+  sparkle:     [1.00, 0.96, 0.99],
+  berry:       [1.00, 0.42, 0.20],
 };
 
 let _seed = 42;
@@ -92,7 +95,7 @@ function addPoints(pts, cols, layer) {
 }
 
 // ============================================================================
-// 2. SMOOTH SPIRAL ROSE
+// 2. ROSE (same spiral algorithm, used at different scales)
 // ============================================================================
 function buildRose(center, axis, radius, spin) {
   axis = vNorm(axis);
@@ -101,7 +104,7 @@ function buildRose(center, axis, radius, spin) {
   let v = vCross(axis, u);
 
   const turns = 3.0;
-  const nSamples = 170;
+  const nSamples = 150;
   for (let i = 0; i < nSamples; i++) {
     const t = i / (nSamples - 1);
     const rFrac = 0.06 + 0.94 * Math.pow(t, 0.72);
@@ -161,183 +164,242 @@ function buildRose(center, axis, radius, spin) {
 }
 
 // ============================================================================
-// 3. LEAVES
+// 3. ROUNDED EUCALYPTUS LEAF (oval, on a short stem)
 // ============================================================================
-function buildLeaf(base, tip, width, mat) {
-  const d = [tip[0]-base[0], tip[1]-base[1], tip[2]-base[2]];
-  const L = Math.hypot(d[0], d[1], d[2]);
-  if (L < 1e-6) return;
-  const fwd = vNorm(d);
-  let side = vCross(fwd, [0, 0, 1]);
-  if (Math.hypot(side[0], side[1], side[2]) < 1e-4) side = vCross(fwd, [1, 0, 0]);
+function buildEucLeaf(base, dir, len, width, mat, matDark) {
+  const f = vNorm(dir);
+  let side = vCross(f, [0, 0, 1]);
+  if (Math.hypot(side[0], side[1], side[2]) < 1e-4) side = vCross(f, [1, 0, 0]);
   side = vNorm(side);
-  const normal = vCross(side, fwd);
+  const normal = vCross(side, f);
 
-  for (let it = 0; it < 8; it++) {
-    const T = it / 7;
-    const prof = Math.pow(Math.sin(Math.PI * T), 0.85);
-    const arch = 0.10 * L * Math.sin(Math.PI * T);
-    for (let is = 0; is < 5; is++) {
-      const S = (is / 4) * 2 - 1;
+  const rows = 9, cols = 5;
+  for (let ir = 0; ir < rows; ir++) {
+    const T = ir / (rows - 1);
+    // rounded oval profile
+    const prof = Math.pow(Math.sin(Math.PI * T), 0.65);
+    const arch = 0.06 * len * Math.sin(Math.PI * T);
+    for (let ic = 0; ic < cols; ic++) {
+      const S = (ic / (cols - 1)) * 2 - 1;
       let p = base.slice();
-      p = vAddScaled(p, fwd, T * L);
+      p = vAddScaled(p, f, T * len);
       p = vAddScaled(p, side, S * width * prof);
       p = vAddScaled(p, normal, arch);
-      addPoints([p], [PALETTE[mat]], 2.0);
+      const c = (T > 0.5) ? mat : matDark;
+      addPoints([p], [c], 2.0);
+    }
+  }
+  // short stem
+  for (let i = 0; i < 4; i++) {
+    const p = vAddScaled(base.slice(), f, -0.05 - i * 0.02);
+    addPoints([p], [matDark], 1.9);
+  }
+}
+
+// ============================================================================
+// 4. BABY'S BREATH CLUSTER (tiny white dots on branching stems)
+// ============================================================================
+function buildBabysBreath(center, dir, len, spread) {
+  const f = vNorm(dir);
+  let side = vCross(f, [0, 0, 1]);
+  if (Math.hypot(side[0], side[1], side[2]) < 1e-4) side = vCross(f, [1, 0, 0]);
+  side = vNorm(side);
+  const up = vCross(side, f);
+
+  for (let b = 0; b < 4; b++) {
+    const bAng = (b / 4) * Math.PI * 2 + rand();
+    const bDir = vNorm(vAddScaled(vAddScaled(f, side, Math.cos(bAng) * spread),
+                                    up, Math.sin(bAng) * spread));
+    const bLen = len * randRange(0.7, 1.1);
+    for (let i = 0; i < 9; i++) {
+      const t = (i + 1) / 9;
+      const stem = vAddScaled(center.slice(), bDir, t * bLen);
+      addPoints([stem], [PALETTE.euc_dark], 1.7);
+      // little flower dots at the tip region
+      if (t > 0.45) {
+        for (let k = 0; k < 3; k++) {
+          const off = vNorm([randRange(-1,1), randRange(-1,1), randRange(-1,1)]);
+          const dot = vAddScaled(stem.slice(), off, 0.035 * randRange(0.6, 1.4));
+          addPoints([dot], [PALETTE.baby], 4.2);
+        }
+      }
     }
   }
 }
 
 // ============================================================================
-// 4. WRAPPER + DESIGNS + RIBBON
+// 5. HAND-TIED WRAP + BOW
 // ============================================================================
-function buildWrapper() {
-  const topZ = -0.50, botZ = -2.35;
-  const topR = 1.90, botR = 0.50;
-  const rows = 36, cols = 108;
+function buildWrap() {
+  // cone-shaped paper wrap, wide at top, narrow at the tie point
+  const topZ = -0.30, tieZ = -1.70, botZ = -2.30;
+  const topR = 1.75, tieR = 0.42, botR = 0.30;
+  const rows = 40, cols = 100;
 
   for (let ir = 0; ir < rows; ir++) {
     const f = ir / (rows - 1);
-    const Z = topZ + (botZ - topZ) * f;
-    const Rbase = botR + (topR - botR) * Math.pow(1 - f, 0.72);
+    let Z, Rbase;
+    if (f < 0.78) {
+      const ff = f / 0.78;
+      Z = topZ + (tieZ - topZ) * ff;
+      Rbase = tieR + (topR - tieR) * Math.pow(1 - ff, 0.85);
+    } else {
+      const ff = (f - 0.78) / 0.22;
+      Z = tieZ + (botZ - tieZ) * ff;
+      Rbase = tieR + (botR - tieR) * ff;
+    }
 
     for (let ic = 0; ic < cols; ic++) {
       const TH = (ic / cols) * Math.PI * 2;
-      const pleat = 0.055 * Math.cos(14 * TH + 2 * f) * (0.4 + 0.6 * (1 - f));
-      const scallop = 0.035 * Math.sin(22 * TH) * (1 - f);
-      const R = Rbase + pleat + scallop;
+      const pleat = 0.05 * Math.cos(12 * TH + 3 * f) * (0.3 + 0.7 * (1 - f));
+      const R = Rbase + pleat;
       const X = R * Math.cos(TH);
       const Y = R * Math.sin(TH);
 
-      const wave = Math.sin(TH * 12 + f * 22);
-      const diamond = Math.abs(Math.sin(TH * 6 - f * 14));
-      const isFiligree = (Math.abs(wave) > 0.92) || (diamond < 0.08 && ir > 5 && ir < 28);
-
-      let col;
-      if (isFiligree) {
-        const base = PALETTE.filigree;
-        const sh = randRange(0.92, 1.06);
-        col = [base[0]*sh, base[1]*sh, base[2]*sh];
-      } else {
-        const lace = ((Math.floor(ir * 0.9) + Math.floor(ic * 0.7)) % 2);
-        const shade = (0.86 + 0.14 * lace) * (0.82 + 0.18 * (1 - f * 0.4)) * randRange(0.96, 1.04);
-        col = [
-          Math.min(1, PALETTE.wrap_light[0]*shade),
-          Math.min(1, PALETTE.wrap_light[1]*shade),
-          Math.min(1, PALETTE.wrap_light[2]*shade)
-        ];
-      }
-      addPoints([[X, Y, Z]], [col], isFiligree ? 5.6 : 5.0 + f);
+      // subtle vertical ribbing on the paper
+      const rib = 0.5 + 0.5 * Math.sin(TH * 18 + f * 6);
+      const shade = (0.82 + 0.18 * rib) * (0.86 + 0.14 * (1 - f * 0.3)) * randRange(0.97, 1.03);
+      const col = [
+        Math.min(1, PALETTE.wrap_light[0]*shade),
+        Math.min(1, PALETTE.wrap_light[1]*shade),
+        Math.min(1, PALETTE.wrap_light[2]*shade)
+      ];
+      addPoints([[X, Y, Z]], [col], 5.0 + f);
     }
   }
 
-  for (let i = 0; i < 132; i++) {
-    const th = (i / 132) * Math.PI * 2;
-    const R = topR + 0.035 * Math.sin(22 * th);
+  // gold rim at the top edge
+  for (let i = 0; i < 120; i++) {
+    const th = (i / 120) * Math.PI * 2;
+    const R = topR + 0.03 * Math.sin(18 * th);
     addPoints([[R * Math.cos(th), R * Math.sin(th), topZ + 0.02]], [PALETTE.wrap_gold], 6.2);
-    if (i % 4 === 0) {
-      addPoints([[R * Math.cos(th), R * Math.sin(th), topZ - 0.08]], [PALETTE.pearl], 6.4);
+    if (i % 5 === 0) {
+      addPoints([[R * Math.cos(th), R * Math.sin(th), topZ - 0.06]], [PALETTE.pearl], 6.4);
     }
   }
 
-  const skirtZ = -1.52;
-  for (let ir = 0; ir < 9; ir++) {
-    const f = ir / 8;
-    const R = 0.82 + 0.92 * f;
-    const Z = skirtZ - 0.82 * f;
-    for (let ic = 0; ic < 60; ic++) {
-      const th = (ic / 60) * Math.PI * 2;
-      if (Math.abs(Math.sin(th)) > 0.86 && ir < 4) continue;
-      const rr = R + 0.10 * Math.sin(9 * th + ir * 0.8);
-      const sparkle = (ic % 10 === 0 && ir % 3 === 0);
-      const col = sparkle
-        ? PALETTE.sparkle
-        : [
-            PALETTE.wrap_light[0]*(0.86+0.10*f),
-            PALETTE.wrap_light[1]*(0.84+0.10*f),
-            PALETTE.wrap_light[2]*(0.88+0.08*f)
-          ];
-      addPoints([[rr * Math.cos(th), rr * Math.sin(th), Z]], [col], sparkle ? 6.0 : 5.8);
-    }
+  // ribbon band around the tie point
+  const tieY = -1.70;
+  for (let i = 0; i < 70; i++) {
+    const th = (i / 70) * Math.PI * 2;
+    const R = tieR + 0.04;
+    addPoints([[R * Math.cos(th), R * Math.sin(th), tieY]], [PALETTE.ribbon], 7.0);
+    addPoints([[R * Math.cos(th), R * Math.sin(th), tieY - 0.06]], [PALETTE.ribbon_dark], 7.0);
   }
 
-  const knot = [0.0, -1.30, -1.42];
-  for (let i = 0; i < 18; i++) {
-    const a = i * 0.8;
-    addPoints(
-      [[knot[0] + 0.07 * Math.cos(a), knot[1] - 0.16, knot[2] + 0.07 * Math.sin(a)]],
-      [PALETTE.ribbon_dark],
-      7.5
-    );
-  }
-
+  // bow: two loops + two tails at the front (negative Y side)
+  const knot = [0.0, tieY, tieR + 0.05];
+  // loops
   for (const side of [-1, 1]) {
-    for (let it = 0; it < 24; it++) {
-      const t = it / 23;
+    for (let it = 0; it < 26; it++) {
+      const t = it / 25;
       const ang = t * Math.PI;
-      const lx = knot[0] + side * (0.08 + 0.36 * Math.sin(ang));
-      const lz = knot[2] + 0.13 * Math.cos(ang) * (1 - 0.4 * t);
-      const ly = knot[1] - 0.10 - 0.15 * Math.sin(ang) * 0.6;
+      const lx = knot[0] + side * (0.06 + 0.42 * Math.sin(ang));
+      const ly = knot[1] + 0.10 * Math.sin(ang) - 0.04 * t;
+      const lz = knot[2] + 0.12 * Math.cos(ang) * (1 - 0.35 * t);
       addPoints([[lx, ly, lz]], [side > 0 ? PALETTE.ribbon : PALETTE.ribbon_dark], 8.0);
-      if (it % 4 === 0) addPoints([[lx, ly, lz + 0.055]], [PALETTE.pearl], 8.1);
+      if (it % 4 === 0) addPoints([[lx, ly + 0.03, lz + 0.05]], [PALETTE.pearl], 8.1);
     }
   }
-
+  // tails
   for (const side of [-1, 1]) {
-    for (let it = 0; it < 32; it++) {
-      const t = it / 31;
-      const lx = knot[0] + side * (0.08 + 0.38 * t + 0.12 * Math.sin(t * 4.2));
-      const ly = knot[1] - 0.15 - 1.15 * t;
-      const lz = knot[2] + 0.20 * t + 0.07 * Math.cos(t * 5.0);
+    for (let it = 0; it < 30; it++) {
+      const t = it / 29;
+      const lx = knot[0] + side * (0.05 + 0.30 * t + 0.10 * Math.sin(t * 4.0));
+      const ly = knot[1] - 0.05 - 0.85 * t;
+      const lz = knot[2] + 0.14 * t + 0.05 * Math.cos(t * 5.0);
       addPoints([[lx, ly, lz]], [(it % 2 === 0) ? PALETTE.ribbon : PALETTE.rose_mid], 8.2);
-      if (it % 6 === 0) addPoints([[lx + 0.03, ly, lz + 0.04]], [PALETTE.wrap_gold], 8.3);
+      if (it % 7 === 0) addPoints([[lx + 0.03, ly, lz + 0.04]], [PALETTE.wrap_gold], 8.3);
     }
   }
 }
 
 // ============================================================================
-// 5. ASSEMBLE BOUQUET
+// 6. ASSEMBLE — classic hand-tied bouquet
 // ============================================================================
 function buildBouquet() {
-  buildWrapper();
+  buildWrap();
 
   const GOLDEN = 2.399963229728653;
-  const roseCount = 48;
-  const domeR = 1.58;
-  const domeZ = -0.38;
+  const domeZ = -0.15;   // top of the flower cluster
 
-  for (let i = 0; i < roseCount; i++) {
-    const q = (i + 0.5) / roseCount;
-    const phi = Math.acos(1 - q * 0.94);
-    const theta = i * GOLDEN;
-
-    const rr = domeR * Math.sin(phi) * 0.95;
-    const x = rr * Math.cos(theta);
-    const y = rr * Math.sin(theta) * 0.93;
-    const z = domeZ + domeR * 0.62 * Math.cos(phi);
-
-    const axis = vNorm([x * 0.52, y * 0.52, 1.18]);
-    const rad = 0.33 + 0.03 * Math.sin(i * 1.7);
-    buildRose([x, y, z], axis, rad, i * 1.37);
-
-    if (i % 4 === 0) {
-      addPoints([[x, y, z + rad * 0.65]], [PALETTE.sparkle], 4.5);
-    }
+  // --- Central cluster: 9 large roses in a tight spiral ---
+  const centerCount = 9;
+  for (let i = 0; i < centerCount; i++) {
+    const q = (i + 0.5) / centerCount;
+    const rr = 0.55 * Math.sqrt(q);
+    const th = i * GOLDEN;
+    const x = rr * Math.cos(th);
+    const y = rr * Math.sin(th) * 0.92;
+    const z = domeZ + 0.30 - rr * 0.25;
+    const axis = vNorm([x * 0.35, y * 0.35, 1.4]);
+    buildRose([x, y, z], axis, 0.36 - 0.05 * q, i * 1.37);
   }
 
-  const leaves = [
-    [[-0.9, -0.4, -0.3], [-1.65, -0.75, 0.1], 0.22, "leaf_dark"],
-    [[ 0.85,-0.45,-0.35],[ 1.55, -0.85, 0.05], 0.22, "leaf_mid"],
-    [[-0.1,  0.8, -0.4], [-0.35,  1.45, 0.05], 0.20, "leaf_dark"],
-    [[ 0.45, 0.75,-0.4], [ 0.85,  1.35, 0.0 ], 0.20, "leaf_mid"],
-  ];
-  for (const l of leaves) buildLeaf(l[0], l[1], l[2], l[3]);
+  // --- Middle ring: 14 medium roses ---
+  const midCount = 14;
+  for (let i = 0; i < midCount; i++) {
+    const th = (i / midCount) * Math.PI * 2 + 0.25;
+    const rr = 0.95;
+    const x = rr * Math.cos(th);
+    const y = rr * Math.sin(th) * 0.92;
+    const z = domeZ + 0.02;
+    const axis = vNorm([x * 0.65, y * 0.65, 1.15]);
+    buildRose([x, y, z], axis, 0.28, i * 1.37 + 0.6);
+  }
+
+  // --- Outer ring: 16 smaller roses, tilted outward ---
+  const outCount = 16;
+  for (let i = 0; i < outCount; i++) {
+    const th = (i / outCount) * Math.PI * 2 + 0.6;
+    const rr = 1.34;
+    const x = rr * Math.cos(th);
+    const y = rr * Math.sin(th) * 0.92;
+    const z = domeZ - 0.22;
+    const axis = vNorm([x * 0.95, y * 0.95, 0.95]);
+    buildRose([x, y, z], axis, 0.22, i * 1.37 + 1.2);
+  }
+
+  // --- Eucalyptus leaves: ring around the cluster, fanning out ---
+  const eucCount = 12;
+  for (let i = 0; i < eucCount; i++) {
+    const th = (i / eucCount) * Math.PI * 2 + 0.15;
+    const baseR = 1.15;
+    const base = [baseR * Math.cos(th), baseR * Math.sin(th) * 0.92, domeZ - 0.12];
+    const dir = [Math.cos(th) * 0.95, Math.sin(th) * 0.95, 0.45];
+    buildEucLeaf(base, dir, 0.58, 0.16, PALETTE.euc, PALETTE.euc_dark);
+    // a second, shorter leaf branching off
+    const dir2 = vNorm([Math.cos(th + 0.5) * 0.9, Math.sin(th + 0.5) * 0.9, 0.35]);
+    buildEucLeaf(base, dir2, 0.42, 0.13, PALETTE.euc, PALETTE.euc_dark);
+  }
+
+  // --- Baby's breath: 8 airy clusters tucked between outer roses ---
+  const babyCount = 8;
+  for (let i = 0; i < babyCount; i++) {
+    const th = (i / babyCount) * Math.PI * 2 + 0.45;
+    const rr = 1.20;
+    const center = [rr * Math.cos(th), rr * Math.sin(th) * 0.92, domeZ - 0.05];
+    const dir = vNorm([Math.cos(th) * 0.8, Math.sin(th) * 0.8, 0.7]);
+    buildBabysBreath(center, dir, 0.50, 0.35);
+  }
+
+  // --- Gold + berry accents scattered over the cluster ---
+  for (let i = 0; i < 24; i++) {
+    const th = rand() * Math.PI * 2;
+    const rr = randRange(0.30, 1.30);
+    const zz = domeZ + randRange(0.0, 0.35);
+    addPoints(
+      [[rr * Math.cos(th), rr * Math.sin(th) * 0.92, zz]],
+      [(i % 3 === 0) ? PALETTE.berry : PALETTE.wrap_gold],
+      4.5
+    );
+  }
 }
 
 buildBouquet();
 
 // ============================================================================
-// 6. SCENE SETUP
+// 7. SCENE SETUP
 // ============================================================================
 const N = store.pos.length;
 const POS = store.pos;
@@ -434,7 +496,7 @@ const glowMat = new THREE.PointsMaterial({
   map: softTex,
   vertexColors: true,
   transparent: true,
-  opacity: 0.28,
+  opacity: 0.24,
   blending: THREE.AdditiveBlending,
   depthWrite: false,
   sizeAttenuation: true,
@@ -443,16 +505,16 @@ const glowPoints = new THREE.Points(glowGeo, glowMat);
 scene.add(glowPoints);
 
 // ============================================================================
-// 7. CAMERA CONTROLS
+// 8. CAMERA CONTROLS
 // ============================================================================
 let yaw = 0.15;
-let pitch = 0.40;
-let dist = 2.25;
-const target = new THREE.Vector3(0, -0.02, 0);
+let pitch = 0.42;
+let dist = 2.55;
+const target = new THREE.Vector3(0, 0.02, 0);
 
 function updateCamera() {
   pitch = Math.max(-0.55, Math.min(1.35, pitch));
-  dist  = Math.max(1.1, Math.min(3.5, dist));
+  dist  = Math.max(1.1, Math.min(3.8, dist));
   const cp = Math.cos(pitch), sp = Math.sin(pitch);
   camera.position.set(
     target.x + dist * cp * Math.sin(yaw),
@@ -514,10 +576,10 @@ el.addEventListener('wheel', e => {
 }, { passive: true });
 
 document.getElementById('btnSide').addEventListener('click', () => {
-  yaw = 0.15; pitch = 0.38; dist = 2.25; updateCamera();
+  yaw = 0.15; pitch = 0.38; dist = 2.55; updateCamera();
 });
 document.getElementById('btnTop').addEventListener('click', () => {
-  yaw = 0.05; pitch = 1.25; dist = 2.15; updateCamera();
+  yaw = 0.05; pitch = 1.25; dist = 2.45; updateCamera();
 });
 
 let t0 = performance.now();
@@ -526,7 +588,7 @@ document.getElementById('btnReplay').addEventListener('click', () => {
 });
 
 // ============================================================================
-// 8. ANIMATION LOOP
+// 9. ANIMATION LOOP
 // ============================================================================
 const ASSEMBLE_DUR = 3600;
 const easeOut = x => 1 - Math.pow(1 - x, 3);
